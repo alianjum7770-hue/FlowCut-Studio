@@ -1,8 +1,8 @@
 import JSZip from 'jszip';
 import type { CodeSnippet, ExtractedImageAsset, ParsedZipSummary } from '../types';
 
-const MAX_ZIP_SIZE_BYTES = 60 * 1024 * 1024; // 60 MB
-const MAX_ENTRIES = 2500;
+const MAX_ZIP_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
+const MAX_ENTRIES = 5000;
 const MAX_IMAGES = 14;
 const MAX_SNIPPETS = 8;
 
@@ -114,7 +114,7 @@ async function compressImageIfNeeded(rawDataUrl: string, mime: string): Promise<
 
 export async function parseAppZip(file: File): Promise<ParsedZipSummary> {
   if (file.size > MAX_ZIP_SIZE_BYTES) {
-    throw new Error('ZIP file exceeds the 60 MB limit.');
+    throw new Error('ZIP file exceeds the 100 MB limit.');
   }
 
   const buffer = await file.arrayBuffer();

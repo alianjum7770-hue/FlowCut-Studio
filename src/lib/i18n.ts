@@ -172,7 +172,7 @@ export const COPY: Record<UILanguage, CopyBundle> = {
       freeNote:
         'Google Flow में अपने अकाउंट से फ्री वीडियो क्लिप बनाकर सीधे इस टाइमलाइन में ड्रॉप करें और फाइनल .webm वीडियो एक्सपोर्ट करें।',
       dropTitle: 'यहाँ अपनी ऐप की .zip फ़ाइल छोड़ें',
-      dropSubtitle: 'अधिकतम 60 MB · कोड, README और स्क्रीनशॉट्स अपने-आप स्कैन होंगे',
+      dropSubtitle: 'अधिकतम 100 MB · कोड, README और स्क्रीनशॉट्स अपने-आप स्कैन होंगे',
       chooseZip: '.zip फ़ाइल चुनें',
       orBrief: 'या बिना ZIP के अपने ऐप का विवरण लिखें',
       briefPlaceholder: 'अपना ऐप क्या करता है, मुख्य फीचर्स और किसके लिए है — 2 से 4 लाइनों में लिखें...',
@@ -329,7 +329,7 @@ export const COPY: Record<UILanguage, CopyBundle> = {
       freeNote:
         'Generate extra cinematic clips in Google Flow using your own free account, drop them into the timeline, and export a crisp .webm video right in your browser.',
       dropTitle: 'Drop your app .zip file here',
-      dropSubtitle: 'Up to 60 MB · Scans code, README, and app screenshots locally',
+      dropSubtitle: 'Up to 100 MB · Scans code, README, and app screenshots locally',
       chooseZip: 'Choose .zip file',
       orBrief: 'Or describe your app directly without a ZIP',
       briefPlaceholder: 'Describe what your app does, its key features, and target users in 2–4 lines...',

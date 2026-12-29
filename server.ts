@@ -11,42 +11,82 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
-// Shared Gemini client for fast free-tier text & storyboard generation
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: { 'User-Agent': 'aistudio-build' },
-  },
-});
+function readConfiguredApiKey(): string | null {
+  const raw = (process.env.GEMINI_API_KEY || '').trim();
+  if (!raw || raw === 'MY_GEMINI_API_KEY') return null;
+  return raw;
+}
 
-// Dedicated v1beta client for Gemini 3.8 TTS voiceover
-const audioAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: {
-    headers: { 'User-Agent': 'aistudio-build' },
-  },
-});
+let cachedAi: GoogleGenAI | null = null;
+let cachedAudioAi: GoogleGenAI | null = null;
+let cachedKey: string | null = null;
+
+function getAiClients(): { ai: GoogleGenAI; audioAi: GoogleGenAI } {
+  const apiKey = readConfiguredApiKey();
+  if (!apiKey) {
+    const err = new Error('MISSING_GEMINI_API_KEY') as Error & { status?: number };
+    err.status = 503;
+    throw err;
+  }
+  if (cachedAi && cachedAudioAi && cachedKey === apiKey) {
+    return { ai: cachedAi, audioAi: cachedAudioAi };
+  }
+  cachedKey = apiKey;
+  cachedAi = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+    },
+  });
+  cachedAudioAi = new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+    },
+  });
+  return { ai: cachedAi, audioAi: cachedAudioAi };
+}
 
 const ALLOWED_VOICES = new Set(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
 const ALLOWED_STYLES = new Set(['launch', 'minimal', 'energetic', 'story']);
 const ALLOWED_RATIOS = new Set(['16:9', '9:16', '1:1']);
 
-function extractApiError(err: unknown): { status: number; message: string } {
+function extractApiError(err: unknown, language: 'hi' | 'en' = 'hi'): { status: number; message: string } {
   const e = err as { status?: number; code?: number; message?: string };
   const raw = typeof e?.message === 'string' ? e.message : 'Unexpected server error';
   const status = typeof e?.status === 'number' ? e.status : 500;
 
+  if (
+    raw === 'MISSING_GEMINI_API_KEY' ||
+    raw.includes('Could not load the default credentials') ||
+    raw.includes('default credentials')
+  ) {
+    return {
+      status: 503,
+      message:
+        language === 'hi'
+          ? 'सर्वर पर GEMINI_API_KEY सेट नहीं है। Render Dashboard → Environment में जाकर GEMINI_API_KEY (आपकी फ्री AI Studio API key) जोड़ें और Save करके सर्वर री-डिप्लॉय करें।'
+          : 'GEMINI_API_KEY is not set on the server. Add GEMINI_API_KEY in Render Dashboard → Environment (or Settings > Secrets), save, and redeploy.',
+    };
+  }
+
   if (raw.includes('PERMISSION_DENIED') || raw.includes('API_KEY_INVALID') || status === 403) {
     return {
       status: 403,
-      message: 'API key missing or invalid. Please check Settings > Secrets.',
+      message:
+        language === 'hi'
+          ? 'GEMINI_API_KEY अमान्य है। कृपया Render Dashboard → Environment में अपनी सही API key जांचें।'
+          : 'API key missing or invalid. Please check GEMINI_API_KEY in your server environment settings.',
     };
   }
   if (raw.includes('RESOURCE_EXHAUSTED') || status === 429) {
     return {
       status: 429,
-      message: 'Rate limit or quota reached. Please wait a moment and try again.',
+      message:
+        language === 'hi'
+          ? 'API रेट लिमिट या कोटा पूरा हो गया है। कृपया थोड़ी देर बाद फिर प्रयास करें।'
+          : 'Rate limit or quota reached. Please wait a moment and try again.',
     };
   }
   return { status: status >= 400 && status < 600 ? status : 500, message: raw };
@@ -73,10 +113,10 @@ function clampDuration(val: unknown): number {
 async function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1.5mb' }));
+  app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true });
+    res.json({ ok: true, apiKeyConfigured: Boolean(readConfiguredApiKey()) });
   });
 
   // Analyze extracted app ZIP metadata & source snippets into a structured storyboard + Flow prompts
@@ -159,6 +199,7 @@ async function createApp() {
         .filter(Boolean)
         .join('\n');
 
+      const { ai } = getAiClients();
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
@@ -300,7 +341,8 @@ async function createApp() {
         scenes,
       });
     } catch (err) {
-      const apiErr = extractApiError(err);
+      const lang = (req.body as Record<string, unknown>)?.language === 'en' ? 'en' : 'hi';
+      const apiErr = extractApiError(err, lang);
       res.status(apiErr.status).json({ error: apiErr.message });
     }
   });
@@ -321,6 +363,7 @@ async function createApp() {
         return;
       }
 
+      const { ai } = getAiClients();
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
         system_instruction:
@@ -359,7 +402,8 @@ async function createApp() {
         flowCameraNote: sanitizeText(parsed.flowCameraNote, 180),
       });
     } catch (err) {
-      const apiErr = extractApiError(err);
+      const lang = (req.body as Record<string, unknown>)?.language === 'en' ? 'en' : 'hi';
+      const apiErr = extractApiError(err, lang);
       res.status(apiErr.status).json({ error: apiErr.message });
     }
   });
@@ -378,6 +422,7 @@ async function createApp() {
         return;
       }
 
+      const { audioAi } = getAiClients();
       const interaction = await audioAi.interactions.create({
         model: 'gemini-3.8-flash-lite-tts',
         input: [
@@ -415,7 +460,8 @@ async function createApp() {
         base64: audio.data,
       });
     } catch (err) {
-      const apiErr = extractApiError(err);
+      const lang = (req.body as Record<string, unknown>)?.language === 'en' ? 'en' : 'hi';
+      const apiErr = extractApiError(err, lang);
       res.status(apiErr.status).json({ error: apiErr.message });
     }
   });
@@ -423,7 +469,10 @@ async function createApp() {
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
