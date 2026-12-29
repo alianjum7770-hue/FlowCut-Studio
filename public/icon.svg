@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="108" fill="#0B0C0F"/>
+  <rect x="64" y="64" width="384" height="384" rx="80" fill="#13151B" stroke="#262A35" stroke-width="6"/>
+  <!-- Stylized film frame / play cut emblem -->
+  <path d="M188 156 L356 256 L188 356 Z" fill="#E5A93C"/>
+  <rect x="132" y="156" width="28" height="200" rx="10" fill="#F3F4F6" opacity="0.92"/>
+</svg>

@@ -1,0 +1,6 @@
+{
+  "name": "FlowCut Studio",
+  "description": "Free app ZIP-to-video director studio with Google Flow prompt bridge, AI storyboard generation, timeline editor, voiceover, and browser video export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
